@@ -62,8 +62,6 @@ Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账
     "sentence_edits": [
       {
         "segment_id": "P0001-S01",
-        "original": "The nanoparticles has a size of 12.4 nm and they shows good activity [12].",
-        "revised": "The nanoparticles have a size of 12.4 nm and show good activity [12].",
         "edit_type": ["grammar"],
         "reason": "修正两处主谓一致；数字、单位和引用原样保留。",
         "fact_impact": "none"
