@@ -80,8 +80,6 @@
 ```json
 {
   "segment_id": "P0001-S01",
-  "original": "The nanoparticles has a size of 12.4 nm [12].",
-  "revised": "The nanoparticles have a size of 12.4 nm [12].",
   "edit_type": ["grammar"],
   "reason": "主语 nanoparticles 为复数，将 has 改为 have。",
   "fact_impact": "none",
@@ -89,7 +87,7 @@
 }
 ```
 
-- `original/revised` 必须与对应 segment 完全一致。
+- 原/改文由对应 segment 提供，不在日志中重复；`edits.md` 并排展示二者，且必须与 segment 完全一致。
 - `edit_type` 为 `resources/edit-type-taxonomy.md` 中非 `no_change` 标签的非空数组。
 - `fact_impact`：`none | check | changed`；`changed` 必须在 `change_records` 中记录同一 ID 及依据。
 - `structure/cn_en` 重排或文字差异较大时，`preservation_note` 必填，具体说明范围、情态、关系、数值和引用如何保持。
@@ -152,4 +150,6 @@
 python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json --report /app/output/validation.json
 ```
 
-0 通过，1 校验失败，2 输入/用法错误。脚本只做机械检查，不能证明科学语义正确；仍须独立语义回读。
+0 通过，1 校验失败，2 输入/用法错误。脚本自动比对数值、带单位数值、引用、交叉引用与数学片段，并对限定强度、否定、因果和量词变化给出语义风险警告；它不能代替独立语义回读。
+
+若官方 `output_contract` 与默认结构不同，`result.json` 严格服从官方字段；将默认结构的审计对象写入 `/app/work/edit-audit.json`，对该文件运行脚本，报告仍写 `/app/output/validation.json`。
