@@ -10,7 +10,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
-SCHEMA_VERSION = "academic-language-polish-validation/1.1"
+SCHEMA_VERSION = "academic-language-polish-validation/1.2"
 SEGMENT_ID_RE = re.compile(r"^P\d{4}-(?:S|B)\d{2}$")
 ALLOWED_STATUS = {"success", "partial", "failed"}
 ALLOWED_TYPES = {
@@ -29,11 +29,12 @@ QA_VALUES = {"pass", "warn", "fail", "not_applicable"}
 
 NUMBER = r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
 UNITS = (
-    "μm", "μg", "μmol", "μM", "um", "ug", "umol", "uM",
+    "μm", "μg", "μmol", "μM", "μL", "um", "ug", "umol", "uM", "uL",
     "nm", "mm", "cm", "km", "ng", "mg", "kg", "ms", "min",
     "kHz", "MHz", "GHz", "kPa", "MPa", "GPa", "keV", "MeV", "GeV",
-    "mmol", "mol", "mM", "mV", "mA", "eV", "Hz", "Pa", "K", "V", "A",
-    "h", "s", "m", "g", "M", "%",
+    "mmol", "mol%", "mol", "mM", "mV", "mA", "mL", "eV", "Hz", "Pa",
+    "mbar", "bar", "Torr", "ppm", "ppb", "rpm", "wt%", "at%", "vol%",
+    "°C", "°F", "K", "V", "A", "L", "h", "s", "m", "g", "M", "%",
 )
 UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted(UNITS, key=len, reverse=True))
 AUTO_PATTERNS = {
@@ -246,14 +247,16 @@ def validate_result(data):
         by_id[segment_id] = segment
 
         original = segment.get("original")
-        revised = segment.get("revised")
         if not is_nonempty_text(original):
             report.error(location + ".original", "source text must be non-empty")
             continue
+        # Unchanged segments may omit `revised`; omission means exact preservation.
+        # An explicitly empty revision remains reserved for authorized omission.
+        revised = segment.get("revised", original)
         if not isinstance(revised, str):
-            report.error(location + ".revised", "must be a string")
+            report.error(location + ".revised", "must be a string when supplied")
             continue
-        if not revised and segment.get("omission_authorized") is not True:
+        if "revised" in segment and not revised and segment.get("omission_authorized") is not True:
             report.error(location + ".revised", "empty revision requires omission_authorized=true")
 
         compare_automatic_tokens(report, location, original, revised)
