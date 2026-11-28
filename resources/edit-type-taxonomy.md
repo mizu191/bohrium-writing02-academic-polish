@@ -10,10 +10,10 @@
 | `terminology` | 术语统一、缩写首次出现、大小写/连字符、同义混用 | 全文统一为 `transmission electron microscopy (TEM)` |
 | `register` | 语域、口语化、宣传化、绝对化、人称 | `we believe` 按语境改为更明确的陈述，但不强化结论 |
 | `clarity` | 语义清楚、消除歧义、冗余精简（不改含义） | 冗余名词化 `conduct an analysis of` 改 `analyze` |
-| `cn_en` | 中式英语、直译腔、信息重心重排 | `this project plans to` 改为 `we plan to` |
-| `structure` | 段落结构、主题句、逻辑连接 | 段首加主题句，连接词由 `furthermore` 改 `however` |
-| `format` | 数字/单位/百分号/斜体等格式统一 | `%` 前后空格按期刊惯例统一 |
-| `no_change` | 仅用于诊断过程，不进入最终修改日志 | 该句无需修改；由 segments 中相同原/改文证明覆盖 |
+| `cn_en` | 中式英语、直译腔、信息重心重排 | `本项目计划开展……研究` 按语境译为 `This project will investigate...`，不逐字堆叠 |
+| `structure` | 段落结构、主题句、逻辑连接 | 不新增信息；仅在原有关系明确时将 `furthermore` 改为 `however` |
+| `format` | 数字/单位/百分号/斜体等格式统一 | 仅在任务或期刊明确要求时调整，并记录格式差异 |
+| `no_change` | 仅用于诊断过程，不进入最终修改日志 | 该句无需修改；segment 保留 original 并省略 revised |
 
 ## 使用注意
 
