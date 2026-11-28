@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Validate an academic-language-polish result.json using only Python stdlib."""
+"""Validate academic polishing structure, protected facts, and semantic-risk signals."""
 
 import argparse
 import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
-SCHEMA_VERSION = "academic-language-polish-validation/1.0"
+SCHEMA_VERSION = "academic-language-polish-validation/1.1"
 SEGMENT_ID_RE = re.compile(r"^P\d{4}-(?:S|B)\d{2}$")
 ALLOWED_STATUS = {"success", "partial", "failed"}
 ALLOWED_TYPES = {
@@ -25,6 +26,60 @@ QA_KEYS = (
     "modality_scope", "semantic_review", "mechanical_validation",
 )
 QA_VALUES = {"pass", "warn", "fail", "not_applicable"}
+
+NUMBER = r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+UNITS = (
+    "μm", "μg", "μmol", "μM", "um", "ug", "umol", "uM",
+    "nm", "mm", "cm", "km", "ng", "mg", "kg", "ms", "min",
+    "kHz", "MHz", "GHz", "kPa", "MPa", "GPa", "keV", "MeV", "GeV",
+    "mmol", "mol", "mM", "mV", "mA", "eV", "Hz", "Pa", "K", "V", "A",
+    "h", "s", "m", "g", "M", "%",
+)
+UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted(UNITS, key=len, reverse=True))
+AUTO_PATTERNS = {
+    "number_with_unit": re.compile(r"(?<![A-Za-z0-9_])" + NUMBER + r"\s*(?:" + UNIT_PATTERN + r")(?![A-Za-z])"),
+    "numeric_literal": re.compile(r"(?<![A-Za-z0-9_])" + NUMBER),
+    "bracket_citation": re.compile(r"\[[0-9,;\-–\s]+\]"),
+    "cross_reference": re.compile(
+        r"\b(?:Fig(?:ure)?|Table|Eq(?:uation)?|Section|Sec)\.?\s*\d+(?:[A-Za-z]|\.\d+)*"
+        r"|(?:图|表|公式)\s*\d+(?:\.\d+)*|第\s*\d+\s*[章节]",
+        re.IGNORECASE,
+    ),
+    "math_fragment": re.compile(r"\$[^$\n]+\$|\\\([^)\n]+\\\)|\\\[[^\]\n]+\\\]"),
+}
+SEMANTIC_GROUPS = {
+    "hedging": {
+        "may": ("may",), "might": ("might",), "could": ("could",),
+        "suggest": ("suggest", "suggests", "suggested"),
+        "indicate": ("indicate", "indicates", "indicated"),
+        "possibly": ("possibly",), "likely": ("likely",),
+        "appear": ("appear", "appears", "appeared"),
+        "seem": ("seem", "seems", "seemed"), "believed": ("believed",),
+    },
+    "proof_or_absolute": {
+        "prove": ("prove", "proves", "proved"),
+        "demonstrate": ("demonstrate", "demonstrates", "demonstrated"),
+        "confirm": ("confirm", "confirms", "confirmed"),
+        "establish": ("establish", "establishes", "established"),
+        "verify": ("verify", "verifies", "verified"),
+        "always": ("always",), "never": ("never",), "none": ("none",),
+    },
+    "negation": {
+        "not": ("not",), "no": ("no",), "never": ("never",),
+        "neither": ("neither",), "without": ("without",), "none": ("none",),
+    },
+    "causality": {
+        "cause": ("cause", "causes", "caused"),
+        "lead to": ("lead to", "leads to", "led to"),
+        "result in": ("result in", "results in", "resulted in"),
+        "associated with": ("associated with",),
+        "correlate with": ("correlate with", "correlates with", "correlated with"),
+    },
+    "quantifier": {
+        "all": ("all",), "most": ("most",), "many": ("many",),
+        "some": ("some",), "few": ("few",), "every": ("every",), "none": ("none",),
+    },
+}
 
 
 class Report:
@@ -55,6 +110,48 @@ def require_object_fields(report, obj, fields, location):
 
 def normalize_space(value):
     return " ".join(value.split())
+
+
+def pattern_counter(pattern, text):
+    return Counter(match.group(0) for match in pattern.finditer(text))
+
+
+def compare_automatic_tokens(report, location, original, revised):
+    for kind, pattern in AUTO_PATTERNS.items():
+        before = pattern_counter(pattern, original)
+        after = pattern_counter(pattern, revised)
+        if before == after:
+            continue
+        for token in sorted(before.keys() | after.keys()):
+            if before[token] != after[token]:
+                report.error(
+                    location,
+                    f"automatic {kind} changed for {token!r}: {before[token]} -> {after[token]}",
+                )
+
+
+def term_counter(term_groups, text):
+    counts = Counter()
+    for canonical, variants in term_groups.items():
+        for variant in variants:
+            pattern = re.compile(r"(?<![A-Za-z])" + re.escape(variant) + r"(?![A-Za-z])", re.IGNORECASE)
+            counts[canonical] += len(pattern.findall(text))
+    return counts
+
+
+def semantic_risk_warnings(report, location, original, revised):
+    for group, terms in SEMANTIC_GROUPS.items():
+        before = term_counter(terms, original)
+        after = term_counter(terms, revised)
+        changes = [
+            f"{term}: {before[term]} -> {after[term]}"
+            for term in terms if before[term] != after[term]
+        ]
+        if changes:
+            report.warn(
+                location,
+                f"semantic-risk group {group} changed ({'; '.join(changes)}); verify preservation or query the author",
+            )
 
 
 def validate_result(data):
@@ -159,6 +256,8 @@ def validate_result(data):
         if not revised and segment.get("omission_authorized") is not True:
             report.error(location + ".revised", "empty revision requires omission_authorized=true")
 
+        compare_automatic_tokens(report, location, original, revised)
+
         tokens = segment.get("protected_tokens")
         if not isinstance(tokens, list) or any(not is_nonempty_text(t) for t in tokens):
             report.error(location + ".protected_tokens", "must be an array of non-empty strings")
@@ -171,12 +270,13 @@ def validate_result(data):
             elif original_count != revised_count:
                 report.error(
                     location + ".protected_tokens",
-                    f"token count changed for {token!r}: {original_count} -> {revised_count}",
+                    f"declared token count changed for {token!r}: {original_count} -> {revised_count}",
                 )
 
         changed = original != revised
         if changed:
             changed_ids.add(segment_id)
+            semantic_risk_warnings(report, location, original, revised)
             preservation = segment.get("preservation")
             require_object_fields(report, preservation, PRESERVATION_KEYS, location + ".preservation")
             if isinstance(preservation, dict):
@@ -208,9 +308,7 @@ def validate_result(data):
     for index, entry in enumerate(logs):
         location = f"main_result.sentence_edits[{index}]"
         require_object_fields(
-            report, entry,
-            ("segment_id", "original", "revised", "edit_type", "reason", "fact_impact"),
-            location,
+            report, entry, ("segment_id", "edit_type", "reason", "fact_impact"), location,
         )
         if not isinstance(entry, dict):
             continue
@@ -222,10 +320,6 @@ def validate_result(data):
             report.error(location + ".segment_id", f"duplicate change log: {segment_id}")
         log_ids.add(segment_id)
         segment = by_id[segment_id]
-        if entry.get("original") != segment.get("original"):
-            report.error(location + ".original", "does not exactly match segment original")
-        if entry.get("revised") != segment.get("revised"):
-            report.error(location + ".revised", "does not exactly match segment revision")
 
         edit_types = entry.get("edit_type")
         if (not isinstance(edit_types, list) or not edit_types
@@ -309,13 +403,12 @@ def validate_result(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("result_json", help="Path to result.json")
+    parser.add_argument("result_json", help="Path to result.json or a default-schema edit audit")
     parser.add_argument("--report", help="Write full validation report to this JSON path")
-    parser.add_argument("--strict", action="store_true", help="Treat warnings as failures")
+    parser.add_argument("--strict", action="store_true", help="Treat semantic/QA warnings as failures")
     args = parser.parse_args()
 
     result_path = Path(args.result_json)
-    raw = b""
     try:
         raw = result_path.read_bytes()
         data = json.loads(raw.decode("utf-8"))
@@ -338,7 +431,7 @@ def main():
         "counts": counts,
         "errors": report.errors,
         "warnings": report.warnings,
-        "note": "Mechanical validation only; scientific meaning still requires semantic review.",
+        "note": "Automatic checks detect structural/factual drift and semantic risk; scientific meaning still requires review.",
     }
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     if args.report:
