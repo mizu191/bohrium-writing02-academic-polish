@@ -70,10 +70,10 @@
 ```
 
 - ID：正文句 `P0001-S01`，标题/表格行/公式/代码块 `P0001-B01`；保持原顺序、全篇唯一。
-- `original`：非空源文。`revised` 通常非空；只有任务明确授权省略时才可为空，并加 `"omission_authorized": true`。
+- `original`：非空源文。改句填写 `revised`；**未改句省略 `revised`，表示与原文完全相同**，避免重复保存。只有任务明确授权省略时才可显式写 `revised=""`，并加 `"omission_authorized": true`。
 - `protected_tokens`：字面字符串数组；每个 token 在原/改文中的出现次数必须相同。
 - `preservation`：改句必填；六项取值 `unchanged | not_applicable | unclear`。任一 `unclear` 必须在 `author_queries` 中出现该 ID。
-- 未改句的 `original == revised`，不进入修改日志。
+- 未改句保留 `original`、省略 `revised`，不进入修改日志；完整改文仍必须包含该句。
 
 ## `main_result.sentence_edits`：仅实际改动句
 
