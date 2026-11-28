@@ -39,7 +39,7 @@ description: "学术语言润色：对论文、学位论文、基金申请书、
 - 正文句：`P0001-S01`、`P0001-S02`……（P 为原段落号，S 为段内句号）。
 - 标题、表格行、公式、代码等非普通句子：`P0001-B01`……。
 
-每个源 ID 在 `main_result.segments` 中**恰好出现一次**。不得漏句、重叠或静默删除；只有任务明确授权省略时才允许 `revised=""`，并设 `omission_authorized=true`。长文分批时沿用同一编号，报告完成与剩余 ID。
+每个源 ID 在 `main_result.segments` 中**恰好出现一次**。不得漏句、重叠或静默删除；未改句省略 `revised`，表示 `revised == original`，不要重复保存相同文本。只有任务明确授权省略时才允许显式 `revised=""`，并设 `omission_authorized=true`。长文分批时沿用同一编号，报告完成与剩余 ID。
 
 ### 3.2 每句保护台账
 
@@ -66,11 +66,11 @@ description: "学术语言润色：对论文、学位论文、基金申请书、
 
 先读足够上下文，再逐句执行：
 
-1. **诊断真实问题**：语法/句法、术语一致性、语域、清晰度、中式英语/直译腔、格式。没有问题的句子原样保留。
-2. **最小充分编辑**：只改诊断项，保留其余措辞、语序和句式；不为“更漂亮”重写，不新增事实、重要性或确定性。语态改动不得改变行为主体。
+1. **诊断真实问题**：先查主谓一致、时态、冠词、代词指代、修饰关系、平行结构、比较结构和标点等硬错误，再查术语一致性、语域与清晰度；没有问题的句子原样保留。具体判据与反例见 `resources/editing-checklist.md`。
+2. **最小充分编辑**：只改诊断项，保留其余措辞、语序和句式；不为“更漂亮”重写，不新增事实、重要性或确定性。被动语态、第一人称或长句本身不是错误，只有造成歧义、不符合明确风格要求或显著妨碍理解时才改；语态改动不得改变行为主体。
 3. **记录改句**：在 `sentence_edits` 写 `segment_id`、`edit_type`、`reason`、`fact_impact`；原文和改文从对应 segment 引用，不在日志中重复保存。`edits.md` 必须并排展示完整原文、改文、类型和理由。标签见 `resources/edit-type-taxonomy.md`。
 4. **大幅修改说明**：`structure/cn_en` 重排或文字差异较大时，另写 `preservation_note`，具体说明范围、情态、关系、数值与引用如何保持。
-5. **未改句不进入修改日志**：它已由 `segments` 中的相同 `original/revised` 证明覆盖；避免长文产生大量 `no_change` 噪声。
+5. **未改句不进入修改日志**：在 segment 中保留 `original` 并省略 `revised` 即表示原样保留；不要重复写相同改文，也不要产生 `no_change` 日志。
 
 中译英按 `resources/cn-en-rules.md` 重排主语与信息重心，并做回译校验；术语表建立与冲突处理见 `resources/terminology-template.md`。
 
@@ -110,7 +110,7 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 默认 `result.json` 必须包含：
 
 - `target_deliverable.revised_text`：**完整改文本身**，不只给路径；另有 `revised_text_path` 与 `format`。
-- `main_result.segments`：全部源 ID、原/改文和保护 token。
+- `main_result.segments`：全部源 ID、原文和保护 token；改句另含 `revised`，未改句省略该字段。
 - `main_result.sentence_edits`：仅实际改动句。
 - `fact_source_mapping`、`author_queries`、`version_boundary`、`uncertainty`、`change_records`。
 - `qa`：`coverage`、`terminology`、`numbers_units`、`citations_figures`、`modality_scope`、`semantic_review`、`mechanical_validation`，各含实际 `status` 与 `evidence`。
@@ -143,6 +143,7 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 
 ## 参考资源
 
+- `resources/editing-checklist.md`：硬错误诊断、最小编辑与反例
 - `resources/output-schema.md`：result.json 字段详解与示例
 - `resources/style-guide.md`：五种文体语域规则
 - `resources/hedging-rules.md`：限定强度与语义保持
@@ -151,3 +152,4 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 - `resources/edit-type-taxonomy.md`：修改类型标签
 - `scripts/validate_polish.py`：可执行机械预检
 - `examples/example-inout.md`：最小调用示例（示意，非正式案例结果）
+- `examples/regression-cases.md`：合成回归用例与验收点
