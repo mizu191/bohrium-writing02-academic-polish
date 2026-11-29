@@ -68,7 +68,7 @@ description: "学术语言润色：对论文、学位论文、基金申请书、
 
 1. **诊断真实问题**：先查主谓一致、时态、冠词、代词指代、修饰关系、平行结构、比较结构和标点等硬错误，再查术语一致性、语域与清晰度；没有问题的句子原样保留。具体判据与反例见 `resources/editing-checklist.md`。
 2. **最小充分编辑**：只改诊断项，保留其余措辞、语序和句式；不为“更漂亮”重写，不新增事实、重要性或确定性。被动语态、第一人称或长句本身不是错误，只有造成歧义、不符合明确风格要求或显著妨碍理解时才改；语态改动不得改变行为主体。
-3. **记录改句**：在 `sentence_edits` 写 `segment_id`、`edit_type`、`reason`、`fact_impact`；原文和改文从对应 segment 引用，不在日志中重复保存。同时把每处改动写进 `changes.csv` 台账（列：`segment_id,edit_type,original,revised,reason,fact_impact,preservation_note`），`edit_type` 多项用 `;` 连接，字段内含逗号/引号/换行时按 CSV 标准转义。`edits.md` 用于人工阅读，`changes.csv` 用于机器核对，二者必须与 segment 完全一致。标签见 `resources/edit-type-taxonomy.md`。
+3. **记录改句**：在 `sentence_edits` 写 `segment_id`、`edit_type`、`reason`、`fact_impact`；原文和改文从对应 segment 引用，不在日志中重复保存。`edits.md` 必须并排展示完整原文、改文、类型和理由。标签见 `resources/edit-type-taxonomy.md`。
 4. **大幅修改说明**：`structure/cn_en` 重排或文字差异较大时，另写 `preservation_note`，具体说明范围、情态、关系、数值与引用如何保持。
 5. **未改句不进入修改日志**：在 segment 中保留 `original` 并省略 `revised` 即表示原样保留；不要重复写相同改文，也不要产生 `no_change` 日志。
 
@@ -80,7 +80,7 @@ description: "学术语言润色：对论文、学位论文、基金申请书、
 2. **一致性回扫**：术语覆盖标题、摘要、正文、图注与结论；缩写首次出现为“全称（缩写）”；核对数字、单位、公式编号、引用及图/表/章节指向。
 3. **独立语义回读**：将原文与改文并排审校，检查极性、确定性、因果、范围、条件、比较、指代及不利结果；不得新增材料外事实。
 
-随后做**双向日志审计**：每条 `sentence_edits` 都对应一个实际改动的 segment；每个实际改动 segment 都有且只有一条日志。`edits.md` 与 `changes.csv` 中的原文/改文必须与对应 segment 完全一致。
+随后做**双向日志审计**：每条 `sentence_edits` 都对应一个实际改动的 segment；每个实际改动 segment 都有且只有一条日志。`edits.md` 中的原文/改文必须与对应 segment 完全一致。
 
 ## 6. 机械校验（必须实际运行）
 
@@ -90,7 +90,7 @@ description: "学术语言润色：对论文、学位论文、基金申请书、
 python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json --report /app/output/validation.json
 ```
 
-脚本使用 Python 3 标准库，检查 ID 格式与去重、改文顺序覆盖、改文—日志—`changes.csv` 三方一致、必要 QA 字段及大幅修改说明；还会**自动抽取**数值、带单位数值、引用、交叉引用和数学片段进行比对，并对限定词、绝对化词、否定、因果词和量词变化报警，不依赖模型是否自觉声明。退出码：0 通过，1 校验失败，2 输入/用法错误。
+脚本使用 Python 3 标准库，检查 ID 格式与去重、改文顺序覆盖、改文—日志双向一致、必要 QA 字段及大幅修改说明；还会**自动抽取**数值、带单位数值、引用、交叉引用和数学片段进行比对，并对限定词、绝对化词、否定、因果词和量词变化报警，不依赖模型是否自觉声明。退出码：0 通过，1 校验失败，2 输入/用法错误。
 
 若输入 `output_contract` 与默认结构不同，`result.json` 仍严格使用官方字段；另在 `/app/work/edit-audit.json` 写默认结构的完整审计对象，并对该文件运行同一脚本。不得为了让脚本通过而改动官方 result 字段。
 
@@ -100,21 +100,19 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 
 写入 `/app/output`：
 
-1. `result.json`：`case_id`、完整结构化结果及 QA；顶层建议另写一句 `summary`（做了什么、覆盖范围、限制）。
+1. `result.json`：`case_id`、完整结构化结果及 QA。
 2. `polished.md`（或输入对应格式）：完整可编辑改文。
-3. `changes.csv`：逐处修改台账（`segment_id,edit_type,original,revised,reason,fact_impact,preservation_note`），机器可核对。
-4. `edits.md`：逐句修改说明（原文/改文/类型/理由/保持说明），供人工阅读。
-5. `terminology.md`、`facts.md`、`boundary.md`。
-6. `validation.json`：脚本真实输出。
-7. Office/幻灯片/图表产物须另附真实渲染 PDF/PNG 预览。
+3. `edits.md`：逐句修改说明（原文/改文/类型/理由/保持说明）。
+4. `terminology.md`、`facts.md`、`boundary.md`。
+5. `validation.json`：脚本真实输出。
+6. Office/幻灯片/图表产物须另附真实渲染 PDF/PNG 预览。
 
 默认 `result.json` 必须包含：
 
-- `summary`（可选）：2–4 句概述。
+- `summary`（可选）：2–4 句概述做了什么、覆盖范围与限制。
 - `target_deliverable.revised_text`：**完整改文本身**，不只给路径；另有 `revised_text_path` 与 `format`。
 - `main_result.segments`：全部源 ID、原文和保护 token；改句另含 `revised`，未改句省略该字段。
 - `main_result.sentence_edits`：仅实际改动句。
-- `main_result.changes_path`：指向 `/app/output/changes.csv`。
 - `fact_source_mapping`、`author_queries`、`version_boundary`、`uncertainty`、`change_records`。
 - `qa`：`coverage`、`terminology`、`numbers_units`、`citations_figures`、`modality_scope`、`semantic_review`、`mechanical_validation`，各含实际 `status` 与 `evidence`。
 
