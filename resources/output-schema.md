@@ -8,6 +8,7 @@
 |---|---|---|---|
 | `case_id` | string | 是 | 案例标识，取自 case.json 或输入文件名 |
 | `status` | string | 是 | `success / partial / failed`，如实填写 |
+| `summary` | string | 推荐 | 2–4 句：做了什么、覆盖范围、主要限制 |
 | `input` | object | 是 | 输入标识、范围和解析结果 |
 | `target_deliverable` | object | 是 | 目标产物；含完整改文与可编辑路径 |
 | `main_result` | object | 是 | 全部覆盖 segments、实际改句日志与术语变化 |
@@ -95,8 +96,18 @@
 
 另有：
 
+- `changes_path`：`changes.csv` 台账路径。
 - `terminology_table_path`：术语表路径。
 - `terminology_changes`：`{concept, before, after, reason}` 数组。
+
+## `main_result.changes_path`：逐处修改台账（机器核对）
+
+`changes.csv` 表头固定为 `segment_id,edit_type,original,revised,reason,fact_impact,preservation_note`；每行对应一个实际改句。`edit_type` 多项用 `;` 连接；`original/revised` 与对应 segment 完全一致；`reason/fact_impact/preservation_note` 与对应 `sentence_edits` 完全一致；行数等于 `sentence_edit_count`。字段内含逗号、引号或换行时按 CSV 标准转义，不另造列。
+
+```csv
+segment_id,edit_type,original,revised,reason,fact_impact,preservation_note
+P0001-S01,grammar,"The nanoparticles has a size of 12.4 nm [12].","The nanoparticles have a size of 12.4 nm [12].","主语 nanoparticles 为复数，将 has 改为 have。",none,数值、单位和引用原样保留
+```
 
 ## `fact_source_mapping`
 
@@ -150,6 +161,6 @@
 python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json --report /app/output/validation.json
 ```
 
-0 通过，1 校验失败，2 输入/用法错误。脚本自动比对数值、带单位数值、引用、交叉引用与数学片段，并对限定强度、否定、因果和量词变化给出语义风险警告；它不能代替独立语义回读。
+0 通过，1 校验失败，2 输入/用法错误。脚本自动比对数值、带单位数值、引用、交叉引用与数学片段，对限定强度、否定、因果和量词变化给出语义风险警告，并将 `changes.csv` 与 segments、`sentence_edits` 做三方核对；它不能代替独立语义回读。
 
 若官方 `output_contract` 与默认结构不同，`result.json` 严格服从官方字段；将默认结构的审计对象写入 `/app/work/edit-audit.json`，对该文件运行脚本，报告仍写 `/app/output/validation.json`。
