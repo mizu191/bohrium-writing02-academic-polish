@@ -18,7 +18,7 @@
 
 ## 调用
 
-Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账，执行最小编辑、语义复核和机械校验，再写 `/app/output/result.json`、`polished.md`、`edits.md` 等文件。
+Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账，执行最小编辑、语义复核和机械校验，再写 `/app/output/result.json`、`polished.md`、`changes.csv`、`edits.md` 等文件。
 
 ## 示意输出（`result.json`）
 
@@ -26,6 +26,7 @@ Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账
 {
   "case_id": "demo-001",
   "status": "success",
+  "summary": "对示例摘要句做最小语法修正，数值、单位与引用原样保留；无术语或事实改动。",
   "input": {
     "source": "case.json/source_text",
     "scope": "abstract",
@@ -68,6 +69,7 @@ Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账
       }
     ],
     "sentence_edit_count": 1,
+    "changes_path": "/app/output/changes.csv",
     "terminology_table_path": "/app/output/terminology.md",
     "terminology_changes": []
   },
@@ -97,6 +99,13 @@ Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账
   "uncertainty": [],
   "change_records": []
 }
+```
+
+## 示意 `changes.csv`
+
+```csv
+segment_id,edit_type,original,revised,reason,fact_impact,preservation_note
+P0001-S01,grammar,"The nanoparticles has a size of 12.4 nm and they shows good activity [12].","The nanoparticles have a size of 12.4 nm and show good activity [12].","修正两处主谓一致；数字、单位和引用原样保留。",none,
 ```
 
 正式运行时以真实 `/input/case.json`、`task.md` 和原始材料为准；不得把本示例当作预制作答。
