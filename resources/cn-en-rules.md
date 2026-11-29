@@ -9,7 +9,7 @@
 | 冗余名词化 | `conduct an investigation of` | `investigate` |
 | 冗余名词化 | `make an improvement to` | `improve` |
 | 无主句直译 | `It can be seen that` | 直接陈述，重排主语 |
-| 逐词直译 | `this project plans to...` | `we plan to...` / `this project aims to...` |
+| 逐词直译 | `this project plans to...` | `This project will...`；目标文体允许第一人称时可用 `we plan to...` |
 | 冗余“存在” | `there exist three factors` | `three factors exist` 或直接 `three factors ...` |
 | 头重脚轻 | 长定语前置 | 拆分为定语从句或后置 |
 
