@@ -2,7 +2,6 @@
 """Validate academic polishing structure, protected facts, and semantic-risk signals."""
 
 import argparse
-import csv
 import hashlib
 import json
 import re
@@ -27,11 +26,6 @@ QA_KEYS = (
     "modality_scope", "semantic_review", "mechanical_validation",
 )
 QA_VALUES = {"pass", "warn", "fail", "not_applicable"}
-
-CHANGES_COLUMNS = (
-    "segment_id", "edit_type", "original", "revised",
-    "reason", "fact_impact", "preservation_note",
-)
 
 NUMBER = r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
 UNITS = (
@@ -217,7 +211,7 @@ def validate_result(data):
     main = data.get("main_result")
     require_object_fields(
         report, main,
-        ("segments", "sentence_edits", "sentence_edit_count", "changes_path",
+        ("segments", "sentence_edits", "sentence_edit_count",
          "terminology_table_path", "terminology_changes"),
         "main_result",
     )
@@ -410,108 +404,6 @@ def validate_result(data):
     return report, counts
 
 
-def validate_changes_ledger(data, report, result_path):
-    """Verify changes.csv against segments and sentence_edits, three-way."""
-    main = data.get("main_result")
-    if not isinstance(main, dict):
-        return None
-    changes_path = main.get("changes_path")
-    if not is_nonempty_text(changes_path):
-        report.error("main_result.changes_path", "must reference an existing changes.csv ledger")
-        return None
-    resolved = Path(changes_path)
-    if not resolved.is_absolute():
-        resolved = Path(result_path).parent / resolved
-    try:
-        text = resolved.read_text(encoding="utf-8-sig")
-    except OSError as exc:
-        report.error("main_result.changes_path", f"cannot read ledger {resolved}: {exc}")
-        return None
-
-    segments = main.get("segments")
-    logs = main.get("sentence_edits")
-    if not isinstance(segments, list):
-        segments = []
-    if not isinstance(logs, list):
-        logs = []
-
-    by_id = {}
-    for index, segment in enumerate(segments):
-        if not isinstance(segment, dict):
-            continue
-        segment_id = segment.get("segment_id")
-        if isinstance(segment_id, str):
-            by_id[segment_id] = segment
-
-    log_by_id = {}
-    for entry in logs:
-        if isinstance(entry, dict) and isinstance(entry.get("segment_id"), str):
-            log_by_id[entry["segment_id"]] = entry
-
-    try:
-        reader = csv.reader(text.splitlines())
-        rows = list(reader)
-    except csv.Error as exc:
-        report.error("main_result.changes_path", f"cannot parse ledger: {exc}")
-        return None
-    if not rows:
-        report.error("main_result.changes_path", "ledger is empty")
-        return 0
-    if rows[0] != list(CHANGES_COLUMNS):
-        report.error(
-            "main_result.changes_path",
-            f"header must be {','.join(CHANGES_COLUMNS)}, got {','.join(rows[0])}",
-        )
-        return 0
-
-    seen = set()
-    for index, row in enumerate(rows[1:], start=2):
-        location = f"main_result.changes_path row {index}"
-        if len(row) != len(CHANGES_COLUMNS):
-            report.error(location, f"expected {len(CHANGES_COLUMNS)} columns, got {len(row)}")
-            continue
-        segment_id, edit_type, original, revised, reason, fact_impact, preservation_note = row
-        segment = by_id.get(segment_id)
-        if segment is None:
-            report.error(location, f"segment_id {segment_id!r} is not declared")
-            continue
-        if segment_id in seen:
-            report.error(location, f"duplicate ledger row for {segment_id}")
-        seen.add(segment_id)
-        if segment.get("original") != original or segment.get("revised", segment.get("original")) != revised:
-            report.error(location, f"before/after for {segment_id} must match its segment")
-        if segment.get("original") == revised:
-            report.error(location, f"ledger row for unchanged segment {segment_id}")
-
-        log = log_by_id.get(segment_id)
-        if log is None:
-            report.error(location, f"no change log for {segment_id}")
-            continue
-        expected_types = ";".join(log.get("edit_type", []))
-        if edit_type != expected_types:
-            report.error(location, f"edit_type {edit_type!r} does not match log {expected_types!r}")
-        if reason != log.get("reason"):
-            report.error(location, "reason does not match sentence_edits")
-        if fact_impact != log.get("fact_impact"):
-            report.error(location, "fact_impact does not match sentence_edits")
-        if preservation_note != log.get("preservation_note", ""):
-            report.error(location, "preservation_note does not match sentence_edits")
-
-    changed_ids = {
-        segment_id for segment_id, segment in by_id.items()
-        if segment.get("original") != segment.get("revised", segment.get("original"))
-    }
-    missing_rows = sorted(changed_ids - seen)
-    extra_rows = sorted(seen - changed_ids)
-    if missing_rows:
-        report.error("main_result.changes_path", f"missing ledger rows: {missing_rows}")
-    if extra_rows:
-        report.error("main_result.changes_path", f"ledger rows for unchanged segments: {extra_rows}")
-    if len(seen) != len(logs):
-        report.error("main_result.changes_path", "ledger row count must equal sentence_edits length")
-    return len(seen)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("result_json", help="Path to result.json or a default-schema edit audit")
@@ -534,10 +426,6 @@ def main():
         return 2
 
     report, counts = validate_result(data)
-    if data.get("status") != "failed":
-        ledger_rows = validate_changes_ledger(data, report, result_path)
-        if ledger_rows is not None:
-            counts["changes_rows"] = ledger_rows
     failed = bool(report.errors) or (args.strict and bool(report.warnings))
     payload = {
         "schema_version": SCHEMA_VERSION,
