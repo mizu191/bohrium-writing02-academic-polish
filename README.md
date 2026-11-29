@@ -1,6 +1,6 @@
 # 学术语言润色 Skill — 使用与方法说明
 
-版本：5.1（v4 精简基线 + 漂移回退 / 可选 summary / 人称一致性修正）
+版本：6.0（v4 精简基线 + 确定性输入预备 + 漂移回退 / 可选 summary）
 适用：Agent 调用；全部资源为 UTF-8 文本；校验脚本仅依赖 Python 3 标准库，无第三方依赖或手工步骤。
 
 ## 1. 用途与边界
@@ -16,7 +16,7 @@
 
 1. 读 `/input/case.json` 与 `/input/task.md`（若存在），取 `case_id`、任务、原文路径、范围、文体、格式、术语表、风格规则和 `output_contract`。
 2. 读实际原文与事实底稿；PDF 用 `pdftotext` 或已有解析文本，不根据文件名臆测内容。
-3. 建立稳定层级 ID 和逐句 `protected_tokens` 台账。
+3. 优先运行 `scripts/prepare_polish.py`，生成稳定层级 ID、输入快照和逐句 `protected_tokens` 台账；复杂输入或自动识别失败时人工分句并记录异常。
 4. 建立术语表，逐句诊断并做最小充分编辑；未改句不进入修改日志。
 5. 重组全文，执行覆盖、一致性和独立语义复核。
 6. 运行校验脚本，修正所有 error，再写最终产物。
@@ -30,6 +30,7 @@
 ## 4. 关键方法
 
 - **最小编辑**：按 `resources/editing-checklist.md` 先诊断硬错误，再处理术语、语域和清晰度；被动语态、第一人称或长句本身不视为错误。
+- **确定性输入预备**：`prepare_polish.py` 自动分句、分配稳定 ID、提取数值/引用/公式保护 token，减少手工编号和重复输出；科学专名仍须人工补充。
 - **稳定 ID 与保护台账**：每个源 ID 恰好一次；数字、单位、引用、图表/公式/章节指向等字面 token 出现次数不变。
 - **语义保持**：逐项核对论断强度、范围、极性、因果、比较和行为主体；保留限制、阴性结果和不利细节。
 - **术语表驱动回扫**：同一概念全篇一种写法，缩写首次出现为“全称（缩写）”。
@@ -46,7 +47,7 @@
 python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json --report /app/output/validation.json
 ```
 
-退出码：0 通过，1 校验失败，2 输入/用法错误。本地回归覆盖：合法 fixture 与示例严格通过；未改句省略 revised 严格通过；漏改句日志失败；漏填 protected_tokens 时数值/单位篡改仍失败；删除限定词默认报警、严格模式失败。正式评分结果不由本说明预先声称。
+退出码：0 通过，1 校验失败，2 输入/用法错误。本地回归覆盖：合法 fixture 与示例严格通过；未改句省略 revised 严格通过；漏改句日志失败；漏填 protected_tokens 时数值/单位篡改仍失败；删除限定词默认报警、严格模式失败。输入预备已验证中英文混合分句、小数/缩写边界、温度/引用/图表保护 token，以及多原文候选时退出码 2。正式评分结果不由本说明预先声称。
 
 ## 6. 限制与失败处理
 
@@ -62,6 +63,7 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 - `resources/cn-en-rules.md`：中式英语、直译腔、名词化与回译
 - `resources/terminology-template.md`：术语表格式与统一
 - `resources/edit-type-taxonomy.md`：修改类型标签
+- `scripts/prepare_polish.py`：确定性分句、稳定 ID 与保护 token 预备
 - `scripts/validate_polish.py`：可执行机械预检
 - `examples/example-inout.md`：最小调用示例（示意，非正式答案）
 - `examples/regression-cases.md`：合成回归用例与验收点
