@@ -34,6 +34,16 @@ description: "学术语言润色：对论文、学位论文、基金申请书、
 
 ### 3.1 覆盖单位
 
+对 UTF-8 纯文本或已提取的 Markdown/LaTeX 文本，优先用标准库脚本生成初始台账，避免手工编号和漏抄数值：
+
+```bash
+python "<loaded-skill-dir>/scripts/prepare_polish.py" --case /input/case.json --out /app/work/polish-segments.json
+# 已提取到独立文本时：
+python "<loaded-skill-dir>/scripts/prepare_polish.py" --source /app/work/source.txt --out /app/work/polish-segments.json
+```
+
+脚本输出 `source_sha256`、有序 segments、稳定 ID 和自动提取的 `protected_tokens`。若自动识别到多个候选原文，按真实输入用 `--field` 显式指定，不得猜测；复杂 Office/PDF 版面先提取文本，脚本失败时改为人工分句并记录异常。使用前必须检查分句边界，并补充公式变量、专名、化学式等脚本无法识别的保护项。
+
 按原顺序为范围内全部内容建立稳定层级 ID：
 
 - 正文句：`P0001-S01`、`P0001-S02`……（P 为原段落号，S 为段内句号）。
@@ -94,7 +104,7 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 
 若输入 `output_contract` 与默认结构不同，`result.json` 仍严格使用官方字段；另在 `/app/work/edit-audit.json` 写默认结构的完整审计对象，并对该文件运行同一脚本。不得为了让脚本通过而改动官方 result 字段。
 
-先修正所有 error 再交付；warning 要逐项复核，确认无误时在 QA/change_records 写明依据，否则修改或列入 author_queries。**自动保护或限定强度被判定发生漂移时，默认回退为原文，而不是换一种措辞再改**；确需改动的事实或结论必须有材料依据并进入 `change_records`。将真实报告路径写入 `qa.mechanical_validation.evidence`，状态与实际结果一致。**脚本通过不等于语义正确**，仍须完成第 5 步语义回读。
+先修正所有 error 再交付；warning 要逐项复核，确认无误时在 QA/change_records 写明依据，否则修改或列入 author_queries。**自动保护或限定强度被判定发生漂移时，默认回退为原文，而不是换一种措辞再改**；确需改动的事实或结论必须有材料依据并进入 `change_records`。将真实报告路径写入 `qa.mechanical_validation.evidence`。`status="success"` 仅在全部范围内 ID 完成、主产物齐备且校验退出码为 0 时使用；否则如实标 `partial` 或 `failed`。**脚本通过不等于语义正确**，仍须完成第 5 步语义回读。
 
 ## 7. 输出
 
@@ -151,6 +161,7 @@ python "<loaded-skill-dir>/scripts/validate_polish.py" /app/output/result.json -
 - `resources/cn-en-rules.md`：中式英语、直译腔与回译
 - `resources/terminology-template.md`：术语表与统一规则
 - `resources/edit-type-taxonomy.md`：修改类型标签
+- `scripts/prepare_polish.py`：确定性分句、稳定 ID 与保护 token 预备
 - `scripts/validate_polish.py`：可执行机械预检
 - `examples/example-inout.md`：最小调用示例（示意，非正式案例结果）
 - `examples/regression-cases.md`：合成回归用例与验收点
