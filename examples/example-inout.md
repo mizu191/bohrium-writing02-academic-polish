@@ -18,7 +18,7 @@
 
 ## 调用
 
-Agent 加载本 Skill 后，读取真实输入，建立稳定 ID 与保护台账，执行最小编辑、语义复核和机械校验，再写 `/app/output/result.json`、`polished.md`、`edits.md` 等文件。
+Agent 加载本 Skill 后，读取真实输入，优先用 `prepare_polish.py` 建立稳定 ID 与保护台账，执行最小编辑、语义复核和机械校验，再写 `/app/output/result.json`、`polished.md`、`edits.md` 等文件。
 
 ## 示意输出（`result.json`）
 
